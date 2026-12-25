@@ -1,10 +1,10 @@
 <div align="center">
 
-# Piercer VISE ZCD Packer & Slot Manager
+# Piercer VISE ZCD Packer & Unlocker (v2.0.0)
 
-**Auditor e otimizador de slots `.zcd` para VISE e servidores Multiplayer de GTA VI.**
+**Destrava o limite de 1.024 animações `.zcd` no VISE (GTA VI 1.0.2.1) e libera até ~21.592 arquivos `.zcd` direto no jogo!**
 
-`Python 3` · `GTA VI 1.0.2.1` · `VISE` · `VI:MP / FasterMP / SixM`
+`Python 3` · `GTA VI 1.0.2.1` · `VISE 0.9.x` · `VODKA`
 
 [Read in English](README.md) · [Discord Framezero](https://discord.gg/framezerodevelopment)
 
@@ -12,53 +12,42 @@
 
 ---
 
-Se você já jogou um pacote grande de animações `.zcd` em `mods/stream/addon/` no **VISE** (ou em um servidor multiplayer de GTA VI), provavelmente percebeu que **metade dos emotes simplesmente sumiu** — e alguns ficam travados como `PARCIAL` sem tocar.
+## Como o limite de 1.024 realmente funciona (e como destravamos)
 
-Isso acontece por dois motivos técnicos reais do motor RAGE / `vise-vfs`:
-1. **Limite de 1.024 add-ons `.zcd` registrados por sessão** — tudo que passa do 1.024º arquivo em ordem alfabética é ignorado silenciosamente.
-2. **Teto de `0xFFF0` (~64 KB) por `.zcd` de 1 página** — danças longas são fatiadas em `__1of2`, `__2of2`, `__1of4`. Se o corte de 1.024 cair no meio de uma dança, ela vira uma parte órfã quebrada.
+Analisando o código-fonte do **`vise-vfs`**:
+- O **ClipStore do GTA VI** tem cerca de **21.592 slots `.zcd` livres** (`zcd=21592/85000 free`).
+- O **`vise-vfs`** escaneia e registra até **65.536 arquivos** em `mods/stream/addon/` (`stream_index.hpp`).
+- O **único** gargalo que cortava tudo em **1.024** é o catálogo JSON de `vise.anim.list_custom()` (`anim_stream_catalog.hpp`: `kMaxCatalogEntries = 1024`, `kMaxCatalogJsonBytes = 256 KiB`).
 
-Essa ferramenta resolve isso sem apagar nenhum arquivo seu.
-
----
-
-## O que ela faz
-
-- **Auditoria completa (`audit`)**: mostra exatamente quantos slots `.zcd` estão ocupados (`X / 1.024`), lista partes órfãs (`__1ofN` incompletos), conta emotes por categoria e simula quantos emotes a mais você ganha otimizando.
-- **Otimização inteligente (`optimize`)**:
-  - `max-emotes`: prioriza emotes de 1 parte e depois 2 partes, **quase dobrando** a quantidade de emotes completos que cabem nos mesmos 1.024 slots — com **zero partes órfãs**.
-  - `categories`: garante que suas categorias favoritas (`dancas,poses,trends,emotes`) sempre entrem primeiro.
-  - `balanced`: distribui os 1.024 slots de forma proporcional entre todas as categorias.
-- **100% reversível (`restore`)**: os `.zcd` excedentes nunca são deletados — vão para `_disabled_overflow/` e voltam com 1 clique.
-- **Compatível com VISE e GTA VI MP**: use `--limit` para ajustar o teto do seu runner ou servidor.
+O **`piercer_vise-zcd-packer` v2.0.0** resolve isso na raiz:
+1. Lê **todos** os arquivos `.zcd` da sua pasta `mods/stream/addon/` (2.600+, 5.000+, até ~21.592).
+2. Extrai o nome real de cada clipe diretamente do binário `RSC8` (`pack:/<clip>.clip`), agrupa partes `__1ofN..__NofN` e ignora partes órfãs quebradas.
+3. Gera automaticamente módulos Luau compactos (`scripts/lib/piercer_zcd_catalog.luau` + shards `<185 KB`) para qualquer menu Luau (como o **Framezero Emotes**) tocar **100% dos seus `.zcd`** via `vise.anim.request_dict()` + `vise.anim.play()` sem depender do teto de 1.024 de `list_custom()`!
 
 ---
 
-## Como usar
+## Como usar (1 clique)
 
-### Jeito rápido (1 clique no Windows)
-Dê dois cliques em **`piercer_zcd_manager.bat`**, escolha a opção (`1` Auditar, `2` Otimizar máximo de emotes, `3` Por categorias, `4` Balanceado, `5` Restaurar) e cole o caminho da sua pasta `mods\stream\addon` (ou pasta de stream do servidor).
+1. Coloque todos os seus `.zcd` dentro de `<runner>\mods\stream\addon\`.
+2. Dê dois cliques em **`piercer_zcd_manager.bat`**.
+3. Escolha **`[1] DESTRAVAR LIMITE 1.024`** e cole o caminho do seu runner (`vodka-win64`).
+4. Abra o jogo — todos os emotes aparecem e tocam normalmente!
 
 ### Via terminal (CLI)
 ```bash
-# Auditar sua pasta de animações
-py piercer_zcd_packer.py audit "C:\...\vodka-win64\mods\stream\addon"
+# Destravar o limite de 1.024 no seu runner VISE / VODKA
+py piercer_zcd_packer.py unlock "C:\...\vodka-win64"
 
-# Otimizar in-place (move excedentes para _disabled_overflow)
-py piercer_zcd_packer.py optimize "C:\...\vodka-win64\mods\stream\addon" --strategy max-emotes --limit 1024
+# Auditar todos os .zcd, categorias e partes órfãs
+py piercer_zcd_packer.py audit "C:\...\vodka-win64"
 
-# Exportar um pack otimizado para outra pasta sem mexer na original
-py piercer_zcd_packer.py optimize ".\assets\biblioteca" --out ".\pack_1024" --strategy categories --categories dancas,poses,trends
-
-# Restaurar todos os arquivos movidos
-py piercer_zcd_packer.py restore "C:\...\vodka-win64\mods\stream\addon"
+# Isolar partes órfãs (__1ofN incompletos) sem apagar nada
+py piercer_zcd_packer.py clean-orphans "C:\...\vodka-win64"
 ```
 
 ---
 
 ## Comunidade e suporte
-
-Precisa de ajuda com animações `.zcd`, VISE ou servidores de GTA VI? Cola lá no nosso Discord!
 
 - **Discord:** [discord.gg/framezerodevelopment](https://discord.gg/framezerodevelopment)
 - **Loja:** [framezero.store](https://framezero.store/)
