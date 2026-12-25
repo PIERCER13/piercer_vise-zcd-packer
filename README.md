@@ -1,10 +1,10 @@
 <div align="center">
 
-# Piercer VISE ZCD Packer & Slot Manager
+# Piercer VISE ZCD Packer & Unlocker (v2.0.0)
 
-**Audit and optimize `.zcd` animation libraries for VISE and GTA VI Multiplayer servers.**
+**Breaks the 1,024 `.zcd` animation listing limit in VISE (GTA VI 1.0.2.1), unlocking up to ~21,592 custom `.zcd` files in-game!**
 
-`Python 3` · `GTA VI 1.0.2.1` · `VISE` · `VI:MP / FasterMP / SixM`
+`Python 3` · `GTA VI 1.0.2.1` · `VISE 0.9.x` · `VODKA`
 
 [Ler em Português](README.pt-BR.md) · [Framezero Discord](https://discord.gg/framezerodevelopment)
 
@@ -12,45 +12,33 @@
 
 ---
 
-If you drop a large custom `.zcd` animation pack into `mods/stream/addon/` on **VISE** (or a GTA VI multiplayer server), half your emotes silently disappear and some end up stuck as broken partial animations.
+## Why the 1,024 cap happens (and how v2.0.0 unlocks it)
 
-This happens because of two real engine / VFS limits:
-1. **1,024 add-on `.zcd` slot cap per session** — anything past the 1,024th file in alphabetical order is silently skipped.
-2. **`0xFFF0` (~64 KB) single-page RSC8 limit** — long dances split into `__1of2`, `__2of2`, `__1of4`. When the 1,024 cut lands mid-dance, it leaves broken orphan parts behind.
+From `vise-vfs` source analysis:
+- **GTA VI's ClipStore** has **~21,592 free `.zcd` slots** (`zcd=21592/85000 free`).
+- **`vise-vfs`** scans and registers up to **65,536 files** in `mods/stream/addon/`.
+- The **only** 1,024 bottleneck is the JSON catalog returned by `vise.anim.list_custom()` (`kMaxCatalogEntries = 1024`, `kMaxCatalogJsonBytes = 256 KiB`).
 
-This tool solves both without deleting a single file.
-
----
-
-## Features
-
-- **Full Audit (`audit`)**: counts exact `.zcd` slot usage (`X / 1024`), detects incomplete/orphan `__1ofN` sets, breaks down counts by category, and previews how many extra working emotes you gain after optimizing.
-- **Smart Optimization (`optimize`)**:
-  - `max-emotes`: packs 1-part emotes first, then 2-part, nearly **doubling** how many complete emotes fit in 1,024 slots with **zero orphan parts**.
-  - `categories`: prioritizes your chosen categories (`dancas,poses,trends,emotes`).
-  - `balanced`: round-robin distribution across every category.
-- **100% Reversible (`restore`)**: overflow `.zcd` files are safely moved to `_disabled_overflow/` and can be restored in one click.
-- **VISE & GTA VI MP ready**: pass `--limit` to match any runner or server streaming cap.
+**`piercer_vise-zcd-packer` v2.0.0** bypasses that cap cleanly:
+1. Scans every `.zcd` in `mods/stream/addon/` (2,600+, 5,000+, up to ~21,592).
+2. Reads each embedded clip name directly from the `RSC8` binary (`pack:/<clip>.clip`), groups `__1ofN..__NofN` parts, and skips broken orphans.
+3. Generates auto-sharded Luau catalog modules (`scripts/lib/piercer_zcd_catalog.luau`, each `<185 KB`) so any Luau menu (including **Framezero Emotes**) plays **every single `.zcd`** via `vise.anim.request_dict()` + `vise.anim.play()` with zero 1,024 cap!
 
 ---
 
 ## Usage
 
-### 1-Click Menu (Windows)
-Double-click **`piercer_zcd_manager.bat`**, pick an option (`1` Audit, `2` Max Emotes, `3` By Categories, `4` Balanced, `5` Restore), and paste your `mods\stream\addon` (or server stream) path.
+1. Place all your `.zcd` files in `<runner>\mods\stream\addon\`.
+2. Double-click **`piercer_zcd_manager.bat`**.
+3. Pick **`[1] DESTRAVAR LIMITE 1.024`** and paste your runner folder path.
 
-### CLI
 ```bash
-py piercer_zcd_packer.py audit "C:\...\vodka-win64\mods\stream\addon"
-py piercer_zcd_packer.py optimize "C:\...\vodka-win64\mods\stream\addon" --strategy max-emotes --limit 1024
-py piercer_zcd_packer.py restore "C:\...\vodka-win64\mods\stream\addon"
+py piercer_zcd_packer.py unlock "C:\...\vodka-win64"
+py piercer_zcd_packer.py audit "C:\...\vodka-win64"
+py piercer_zcd_packer.py clean-orphans "C:\...\vodka-win64"
 ```
 
 ---
-
-## Community & Support
-
-Need help with `.zcd` animations, VISE, or GTA VI servers? Join our Discord:
 
 - **Discord:** [discord.gg/framezerodevelopment](https://discord.gg/framezerodevelopment)
 - **Store:** [framezero.store](https://framezero.store/)
